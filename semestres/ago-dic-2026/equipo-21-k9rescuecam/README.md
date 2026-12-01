@@ -1,50 +1,124 @@
-# K9 Rescue Cam — Perchera de exploracion canina 
+# K9 Rescue Cam — Perchera de exploración canina
 
-> **Semestre:** ago-dic-2026
-> **Materia:** Sistemas Programables — ISC TecNM León
-> **Integrantes:**
+> **Semestre:** ago-dic-2026  
+> **Materia:** Sistemas Programables — ISC TecNM León  
+> **Video Demostrativo:** 
 
-| Nombre | Matrícula | Rol | GitHub | 
-| ----- | ----- | ----- | ----- | 
-| Monserrat Lagos Guerrero | 23240348 | 🔧 Firmware ESP32 / 🔩 Hardware y Carcasa / 📝 Documentación | MonserratLagosGuerrero| 
-| Ian Alberto Vargas Martínez | 23240371 | 🧠 Servidor Python/IA / ☁️ Firebase e Interfaz / 📝 Documentación | 23240371-hub | 
+### Integrantes
 
+| Nombre | Matrícula | Rol | GitHub |
+| :--- | :---: | :--- | :--- |
+| Monserrat Lagos Guerrero | 23240348 | 🔧 Firmware ESP32 / 🔩 Hardware y Carcasa / 📝 Documentación | [@MonserratLagosGuerrero](https://github.com/MonserratLagosGuerrero) |
+| Ian Alberto Vargas Martínez | 23240371 | 🧠 Servidor Python/IA / ☁️ Firebase e Interfaz / 📝 Documentación | [@23240371-hub](https://github.com/23240371-hub) |
 
-## 📌 Descripción General
+---
 
-**K9-Locate & Care** ayuda a los dueños de mascotas a proteger y localizar a sus perros cuando se asustan o se extravían fuera de casa. Resuelve el problema de la pérdida de ubicación y el desconocimiento del estado físico y ambiental del canino mediante el monitoreo continuo de su geolocalización GPS, temperatura ambiental, nivel de actividad y ritmo cardiaco para detectar estrés elevado. A diferencia de los collares rastreadores convencionales, este chaleco inteligente IoT integra visión artificial en vivo mediante una ESP32-CAM para identificar si el perro se encuentra cerca de personas y permite interactuar físicamente a distancia mediante comandos táctiles de vibración, llamados sonoros y un dispensador automático de premios al retornar.
+## Descripción General
 
+**K9-Locate & Care** ayuda a los dueños de mascotas a proteger y localizar a sus perros cuando se asustan o se extravían fuera de casa. Resuelve el problema de la pérdida de ubicación y el desconocimiento del estado físico y ambiental del canino mediante el monitoreo continuo de su geolocalización GPS, temperatura ambiental, nivel de actividad y ritmo cardíaco para detectar estrés elevado. A diferencia de los collares rastreadores convencionales, este chaleco inteligente IoT integra visión artificial en vivo mediante una ESP32-CAM para identificar si el perro se encuentra cerca de personas y permite interactuar físicamente a distancia mediante llamados sonoros y un dispensador automático de premios al retornar.
 
-# Tabla ESP32 Principal
-| Tópico | Pin / Cable Componente | Pin ESP32 (GPIO) | Tipo de Pin / Función | Notas de Alimentación / Conexión |
-|---|---|---|---|---|
-| Servomotor SG90 | Señal (Naranja / Amarillo) | GPIO 4 (D4) | Salida PWM | Frecuencia 50Hz para control de ángulo (0° - 90°) |
-| Servomotor SG90 | VCC (Rojo) | VIN (5V) | Alimentación 5V | Requiere 5V. Recomendable alimentar de línea de 5V |
-| Servomotor SG90 | GND (Marrón / Negro) | VIN (5V) | Alimentación 5V | Requiere 5V. Recomendable alimentar de línea de 5V |
-| Buzzer Pasivo | Positivo (+ / Señal) | GPIO 0 (D0) | Salida PWM | Se activa a 2000Hz (duty 512) |
-| Buzzer Pasivo | Negativo (- / GND) | GND | Tierra Común | Conectar a cualquier pin GND |
+---
 
-# Tabla ESP32-CAM
-| Componente           | Pin / Cable Componente | Pin ESP32-CAM         | Tipo de Pin / Función   | Notas de Alimentación / Modo   |
-|----------------------|------------------------|-----------------------|-------------------------|------------------------------------------------------------|
-| Cámara OV2640        | Flex Ribbon 24-pin     | Conector FPC Dedicado | Bus Paralelo Cámara     | Asegurar seguro marrón/negro del socket                    |
-| Módulo Alimentación  | VCC / 5V (+)           | 5V / VCC              | Alimentación 5V Directa | CRÍTICO: Alimentar con 5V reales (mín. 500mA - 1A)         |
-| Módulo Alimentación  | GND (-)                | GND                   | Tierra Común            | Conectar a GND general del sistema                         |
-| Programador FTDI USB | TX (FTDI)              | U0RX / GPIO 3         | Comunicación Serial RX  | Para carga de código / logs seriales (115200 baudios)      |
-| Programador FTDI USB | RX (FTDI)              | U0TX / GPIO 1         | Comunicación Serial TX  | Para carga de código / logs seriales                       |
-| Modo Flasheo (Opcional)| GPIO 0               | GND                   | Modo Bootloader         | Puente a GND SOLO para flashear. Desconectar en uso normal |
+## Arquitectura General - k9-Locate & Care
+<img width="1016" height="581" alt="WhatsApp Image 2026-11-30 at 9 31 18 PM" src="https://github.com/user-attachments/assets/47b41496-ba3b-42ac-a2dc-5d655126da1c" />
 
-# Tabla de Componentes
+El diagrama muestra cómo viajan tanto los datos de los sensores como el video y las órdenes dentro de **K9-Locate & Care**, conectando cinco bloques principales:
+
+* **ESP32 (Control Principal):** Es el cerebro que va en la perchera y se encarga de leer cada 2 segundos los cuatro sensores: temperatura y humedad (**DHT11** en GPIO 32), movimiento (**MPU6050** en SDA 14 / SCL 15), ritmo cardíaco y oxigenación (**MAX30100** en SDA 21 / SCL 22) y ubicación (**GPS NEO-6M** en TX 18 / RX 19). Además, controla los dos actuadores físicos: el dispensador de premios (**Servo SG90** en GPIO 4) y la alerta sonora (**Buzzer Activo** en GPIO 25).
+* **ESP32-CAM (Sistema de Visión):** Funciona de manera independiente para no saturar la placa principal. Captura fotografías continuamente a través de un servidor HTTP local (`:8080/foto`) y envía esos cuadros (*frames*) por Wi-Fi hacia la computadora.
+* **Servidor Python e Inteligencia Artificial:** Recibe las imágenes de la ESP32-CAM y las procesa en tiempo real con **Python y OpenCV** en tres pasos: primero detecta si hay un rostro (**YuNet**), luego saca su firma biométrica (**SFace**) y finalmente lo compara para saber si es **Monse**, **Ian** o un **Desconocido**. Si aparece una persona desconocida por más de **10 segundos**, el servidor dispara automáticamente una alerta (`buzzer_on`).
+* **HiveMQ MQTT Broker:** Funciona como el cartero en la nube que comunica a la perchera con el servidor y la web usando dos canales:
+  * `k9locate_cookie/cookie/telemetria`: por aquí suben cada 2 segundos los datos de signos vitales y GPS desde la ESP32.
+  * `k9locate_cookie/comandos`: por aquí bajan las órdenes hacia la ESP32 para activar el silbato (buzzer) o soltar un premio con el servo.
+* **Página Web y Base de Datos (Firebase):** El servidor manda el video ya procesado con los recuadros de la IA y el estado de las alertas hacia la página web, donde se visualizan junto con los signos vitales, el GPS y la fecha/hora. Desde la web también se pueden mandar comandos manuales (tomar foto, guardar registro, dar premio o apagar alerta) y toda la información se guarda en **Cloud Firestore** (`k9-locate-care`) dentro de las colecciones `estado_actual` y `eventos`.
+---
+## 🔌 Diagrama de Conexiones y Tabla HAL
+
+![Diagrama de Conexiones de Hardware](hardware/esquematico.png)
+
+### Tabla HAL (Hardware Abstraction Layer)
+
+| Componente y Tipo | Pin ESP32 (GPIO) | Interfaz / Función | Tópico Publicación | Tópico Suscripción | Unidad y Rango |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **DHT11** (Sensor Temp/Hum) | GPIO 32 (D32) | Entrada Digital | `k9locate_cookie/cookie/telemetria` | — | °C (0 a 50) / % (20 a 90) |
+| **MPU6050** (Acelerómetro/IMU) | GPIO 14 (SDA), GPIO 15 (SCL) | Bus I2C 0 | `k9locate_cookie/cookie/telemetria` | — | g (-16 a 16) |
+| **MAX30100** (Pulso y SpO2) | GPIO 21 (SDA), GPIO 22 (SCL) | Bus I2C 1 | `k9locate_cookie/cookie/telemetria` | — | BPM (30 a 220) / % SpO2 |
+| **GPS NEO-6M** (Ubicación) | GPIO 18 (TX), GPIO 19 (RX) | Serial UART | `k9locate_cookie/cookie/telemetria` | — | Grados (-180 a 180) |
+| **Buzzer Activo** (Actuador) | GPIO 25 (D25) | Salida Digital / PWM | — | `k9locate_cookie/comandos` | Estado (`ON` / `OFF`) |
+| **Servomotor SG90** (Actuador) | GPIO 4 (D4) | Salida PWM (50 Hz) | — | `k9locate_cookie/comandos` | Grados (0° a 90°) |
+| **ESP32-CAM OV2640** (Cámara) | Conector FPC dedicado | Bus paralelo / HTTP | Stream HTTP (`:8080/foto`) | — | JPEG (cuadros/s) |
+
+### Tabla ESP32 Principal
+
+| Componente | Pin / Cable Componente | Pin ESP32 (GPIO) | Tipo de Pin / Función | Notas de Alimentación / Conexión |
+| :--- | :--- | :--- | :--- | :--- |
+| Servomotor SG90 | Señal (Naranja / Amarillo) | GPIO 4 (D4) | Salida PWM | Frecuencia 50Hz para compuerta de premios (0° - 90°) |
+| Servomotor SG90 | VCC (Rojo) | VIN (5V) | Alimentación 5V | Alimentar desde línea estable de 5V |
+| Servomotor SG90 | GND (Marrón / Negro) | GND | Tierra Común | Compartir GND con la ESP32 |
+| Buzzer Activo | Positivo (+ / Señal) | GPIO 25 (D25) | Salida Digital / PWM | Alerta sonora y silbato de llamado |
+| Buzzer Activo | Negativo (- / GND) | GND | Tierra Común | Conectar a cualquier pin GND |
+| Sensor DHT11 | Data / Señal | GPIO 32 (D32) | Entrada Digital | Lectura de temperatura y humedad ambiental |
+| Sensor DHT11 | VCC (+) / GND (-) | 3.3V / GND | Alimentación / Tierra | Operación estable a 3.3V |
+| Sensor MPU6050 | SDA / SCL | GPIO 14 / GPIO 15 | Bus I2C | Lectura de movimiento y actividad del perro |
+| Sensor MPU6050 | VCC / GND | 3.3V / GND | Alimentación / Tierra | Alimentar con 3.3V de la ESP32 |
+| Sensor MAX30100 | SDA / SCL | GPIO 21 / GPIO 22 | Bus I2C | Lectura de ritmo cardíaco (BPM) y SpO2 |
+| Sensor MAX30100 | VIN / GND | 3.3V / GND | Alimentación / Tierra | Alimentar con 3.3V estables |
+| Módulo GPS NEO-6M | TX / RX | GPIO 18 / GPIO 19 | Comunicación Serial UART | Envío de coordenadas de ubicación en vivo |
+| Módulo GPS NEO-6M | VCC (+) / GND (-) | 3.3V o 5V / GND | Alimentación / Tierra | Conexión a tierra común del sistema |
+
+### Tabla ESP32-CAM
+
+| Componente | Pin / Cable Componente | Pin ESP32-CAM | Tipo de Pin / Función | Notas de Alimentación / Modo |
+| :--- | :--- | :--- | :--- | :--- |
+| Cámara OV2640 | Flex Ribbon 24-pin | Conector FPC Dedicado | Bus Paralelo Cámara | Asegurar seguro marrón/negro del socket |
+| Módulo Alimentación | VCC / 5V (+) | 5V / VCC | Alimentación 5V Directa | CRÍTICO: Alimentar con 5V reales (mín. 500mA - 1A) |
+| Módulo Alimentación | GND (-) | GND | Tierra Común | Conectar a GND general del sistema |
+| Programador FTDI USB | TX (FTDI) | U0RX / GPIO 3 | Comunicación Serial RX | Para carga de código / logs seriales (115200 baudios) |
+| Programador FTDI USB | RX (FTDI) | U0TX / GPIO 1 | Comunicación Serial TX | Para carga de código / logs seriales |
+| Modo Flasheo (Opcional) | GPIO 0 | GND | Modo Bootloader | Puente a GND SOLO para flashear. Desconectar en uso normal |
+
+### Tabla de Componentes
+
 | Ítem | Componente / Módulo | Cantidad | Función en el Sistema K9-Locate | Especificaciones Recomendadas | Costo |
-|---|---|---|---|---|---|
+| :--- | :--- | :---: | :--- | :--- | :---: |
 | 1 | Tarjeta ESP32 WROOM-32 | 1 | Controlador Principal de Sensores y Actuadores | 30 Pines, microUSB / USB-C | $120 |
-| 2 | Tarjeta ESP32-CAM OV2640 | 1 | Transmisión de Video MJPEG en tiempo real | Incluye cámara OV2640 con conector FPC | $250 |
+| 2 | Tarjeta ESP32-CAM OV2640 | 1 | Captura y transmisión de video en tiempo real | Incluye cámara OV2640 con conector FPC | $250 |
 | 3 | Módulo GPS NEO-6M | 1 | Geolocalización y seguimiento en tiempo real | Comunicación UART, antena cerámica incluida | $95 |
-| 4 | Sensor Ritmo Cardíaco MAX30102 | 1 | Medición de pulso / ritmo cardíaco | Interfaz I2C, sensor óptico de pulso | $85 |
-| 5 | Motor de Vibración Moneda | 1 | Retroalimentación háptica / vibración en arnés | 3V - 5V DC, pin GPIO 16 | $15 |
-| 6 | Servomotor SG90 9g | 1 | Compuerta dispensadora de premios | 5V, Frecuencia 50Hz, torque 1.8 kg-cm | $45 |
-| 7 | Buzzer Pasivo 5V | 1 | Silbato auditivo / Alerta sonora | Tono de 2000 Hz por PWM | $10 |
-| 8 | Sensor DHT11 | 1 | Monitoreo de Temperatura y Humedad | Módulo con resistencia pull-up integrada | $35 |
-| 9 | Sensor MPU-6050 (GY-521) | 1 | Detección de Movimiento / Inclinación (Acelerómetro) | I2C (SDA/SCL), 3.3V | $40 |
-| 10 | Fuente / Cable USB 5V (2A) | 1 | Alimentación estable para ambas placas | Evita caídas de voltaje en arranque de cámara/servo | $150 |
-| 11 | Cables Jumper Dupont | 1 | Conexiones físicas del arnés | Hembra-Hembra y Macho-Hembra | $45 |
+| 4 | Sensor Ritmo Cardíaco MAX30100 | 1 | Medición de pulso (BPM) y oxigenación (SpO2) | Interfaz I2C, sensor óptico de pulso | $85 |
+| 5 | Servomotor SG90 9g | 1 | Compuerta dispensadora de premios | 5V, Frecuencia 50Hz, torque 1.8 kg-cm | $45 |
+| 6 | Buzzer Activo 5V | 1 | Silbato auditivo / Alerta sonora | Activación por señal digital/PWM | $10 |
+| 7 | Sensor DHT11 | 1 | Monitoreo de Temperatura y Humedad | Módulo con resistencia pull-up integrada | $35 |
+| 8 | Sensor MPU6050 (GY-521) | 1 | Detección de Movimiento / Inclinación (Acelerómetro) | I2C (SDA/SCL), 3.3V | $40 |
+| 9 | Fuente / Power Bank 5V (2A) | 1 | Alimentación estable para ambas placas | Evita caídas de voltaje en arranque de cámara/servo | $150 |
+| 10 | Cables Jumper Dupont | 1 | Conexiones físicas del arnés | Hembra-Hembra y Macho-Hembra | $45 |
+| **—** | **Total** | **—** | **Presupuesto del prototipo final** | **—** | **$875** |
+
+---
+
+## 🧠 Inteligencia Artificial y Base de Datos (Firebase)
+
+* **Reconocimiento Facial (OpenCV + YuNet + SFace):** El servidor en Python descarga los cuadros desde la ESP32-CAM (`:8080/foto`). Utiliza **YuNet** para ubicar rostros en la imagen y **SFace** para extraer su firma biométrica y compararla contra los perfiles registrados (**Monse** e **Ian**). Si se detecta a un **Desconocido** durante más de 10 segundos continuos, el servidor publica la orden `buzzer_on` en HiveMQ para alertar al dueño.
+* **Cloud Firestore (`k9-locate-care`):** La persistencia en la nube se organiza en dos colecciones principales:
+  * `estado_actual/actual`: Documento actualizado en tiempo real con la última lectura de sensores (`temp`, `hum`, `ax`, `ay`, `az`, `bpm`, `spo2`, `lat`, `lon`, `buzzer`) y los datos de `mascota: "Cookie"`.
+  * `eventos/{eventoId}`: Historial cronológico con marca de tiempo (`fecha`), tipo de evento (`tipo`), descripción (`detalle`) y mascota asociada.
+
+---
+
+## 🚀 Instalación y Ejecución
+
+1. **Clonar el repositorio e instalar dependencias del servidor Python:**
+   ```bash
+   cd servidor
+   pip install -r requirements.txt
+   ```
+2. **Credenciales de Firebase:** Colocar el archivo privado `serviceAccountKey.json` dentro de la carpeta `servidor/` *(este archivo se excluye del repositorio por seguridad)*.
+3. **Ejecutar el servidor de visión artificial y puente MQTT:**
+   ```bash
+   python mqtt_bridge.py
+   ```
+4. **Encender el prototipo:** Alimentar la **ESP32 Principal** y la **ESP32-CAM** con la fuente de 5V/2A y abrir la interfaz web (`interfaz/index.html`) para visualizar la telemetría y el video en vivo.
+
+---
+
+## 📸 Evidencia del Prototipo Final
+---
