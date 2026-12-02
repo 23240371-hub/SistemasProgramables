@@ -46,9 +46,18 @@ equipo-21-k9rescuecam/
 │   ├── Vista_Firebase_estado_actual.png        
 │   └── Vista_Firebase_eventos.png             
 ├── firmware/
-│   ├── cam/                                   
-│   ├── hal/                                    
-│   └── main.py                                
+│   ├── cam/
+│   |   ├── cam_app.py
+│   |   └── main.py                                
+│   ├── hal/
+│   |   ├── actuadores.py
+│   |   ├── max30100.py
+│   |   └── sensores.py                                 
+│   └── main.py
+├── media/
+│   ├── prototipo-frontal.jpg                   
+│   ├── prototipo-interno.jpg                  
+│   └── prototipo-superior.jpg                              
 ├── hardware/
 │   ├── Diagrama de arquitectura.jpeg          
 │   └── Diagrama_Conexiones.jpg                 
