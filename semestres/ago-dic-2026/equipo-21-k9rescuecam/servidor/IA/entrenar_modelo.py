@@ -1,3 +1,11 @@
+# ============================================
+# Proyecto: K9-Locate & Care (K9 Rescue Cam)
+# Archivo:   entrenar_modelo.py
+# Objetivo:  Entrenar y generar el modelo de reconocimiento facial 
+# Equipo: Monserrat Lagos Guerrero (23240348), Ian Alberto Vargas Martínez (23240371)
+# Materia: Sistemas Programables — ISC TecNM León 
+# Semestre: ago-dic-2026
+# ============================================
 import os
 import cv2
 import numpy as np
