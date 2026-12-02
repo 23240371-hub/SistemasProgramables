@@ -31,20 +31,60 @@ El diagrama muestra cómo viajan tanto los datos de los sensores como el video y
   * `k9locate_cookie/cookie/telemetria`: por aquí suben cada 2 segundos los datos de signos vitales y GPS desde la ESP32.
   * `k9locate_cookie/comandos`: por aquí bajan las órdenes hacia la ESP32 para activar el silbato (buzzer) o soltar un premio con el servo.
 * **Página Web y Base de Datos (Firebase):** El servidor manda el video ya procesado con los recuadros de la IA y el estado de las alertas hacia la página web, donde se visualizan junto con los signos vitales, el GPS y la fecha/hora. Desde la web también se pueden mandar comandos manuales (tomar foto, guardar registro, dar premio o apagar alerta) y toda la información se guarda en **Cloud Firestore** (`k9-locate-care`) dentro de las colecciones `estado_actual` y `eventos`.
+
+
 ---
+## Estructura del Repositorio
+
+```text
+equipo-21-k9rescuecam/
+├── docs/
+│   └── Reporte_Final.pdf                       
+├── firebase/
+│   ├── esquema.md                             
+│   ├── reglas.json                             
+│   ├── Vista_Firebase_estado_actual.png        
+│   └── Vista_Firebase_eventos.png             
+├── firmware/
+│   ├── cam/                                   
+│   ├── hal/                                    
+│   └── main.py                                
+├── hardware/
+│   ├── Diagrama de arquitectura.jpeg          
+│   └── Diagrama_Conexiones.jpg                 
+├── servidor/
+│   ├── IA/
+│   │   ├── dataset/
+│   │   │   ├── Ian/                            
+│   │   │   └── Monserrat/                     
+│   │   ├── analizador_ia.py                   
+│   │   ├── capturar_rostros.py                 
+│   │   ├── controlador_arnes.py                
+│   │   ├── entrenar_modelo.py                  
+│   │   ├── face_detection_yunet_2023mar.onnx   
+│   │   ├── face_recognition_sface_2021dec.onnx 
+│   │   ├── index.html                          
+│   │   ├── modelo_rostros.xml                  
+│   │   └── servidor_ia.py                      
+│   ├── mqtt_bridge.py                         
+│   └── requirements.txt                        
+└── README.md                                   
+```
 ## 🔌 Diagrama de Conexiones y Tabla HAL
 
-![Diagrama de Conexiones de Hardware](hardware/esquematico.png)
+<img width="2752" height="1536" alt="Gemini_Generated_Image_2vduc2vduc2vduc2 (1)" src="https://github.com/user-attachments/assets/4cc32e23-97b1-445c-bea8-1a4834f33db8" />
+
+
 
 ### Tabla HAL (Hardware Abstraction Layer)
 
 | Componente y Tipo | Pin ESP32 (GPIO) | Interfaz / Función | Tópico Publicación | Tópico Suscripción | Unidad y Rango |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **DHT11** (Sensor Temp/Hum) | GPIO 32 (D32) | Entrada Digital | `k9locate_cookie/cookie/telemetria` | — | °C (0 a 50) / % (20 a 90) |
-| **MPU6050** (Acelerómetro/IMU) | GPIO 14 (SDA), GPIO 15 (SCL) | Bus I2C 0 | `k9locate_cookie/cookie/telemetria` | — | g (-16 a 16) |
-| **MAX30100** (Pulso y SpO2) | GPIO 21 (SDA), GPIO 22 (SCL) | Bus I2C 1 | `k9locate_cookie/cookie/telemetria` | — | BPM (30 a 220) / % SpO2 |
-| **GPS NEO-6M** (Ubicación) | GPIO 18 (TX), GPIO 19 (RX) | Serial UART | `k9locate_cookie/cookie/telemetria` | — | Grados (-180 a 180) |
-| **Buzzer Activo** (Actuador) | GPIO 25 (D25) | Salida Digital / PWM | — | `k9locate_cookie/comandos` | Estado (`ON` / `OFF`) |
+| **DHT11** (Sensor Temp/Hum) | GPIO 32 (D32) | Entrada Digital | `k9locate_cookie/telemetria` | — | °C (0 a 50) / % (20 a 90) |
+| **MPU6050** (Acelerómetro/IMU) | GPIO 14 (SDA), GPIO 15 (SCL) | Bus I2C 0 | `k9locate_cookie/telemetria` | — | g (-16 a 16) |
+| **MAX30100** (Pulso y SpO2) | GPIO 21 (SDA), GPIO 22 (SCL) | Bus I2C 1 | `k9locate_cookie/telemetria` | — | BPM (30 a 220) / % SpO2 |
+| **GPS NEO-6M** (Ubicación) | GPIO 18 (TX), GPIO 19 (RX) | Serial UART | `k9locate_cookie/telemetria` | — | Grados (-180 a 180) |
+| **Buzzer Activo** (Actuador) | GPIO 25 (D25) | Salida Digital / PWM | — | `k9locate_cookie/comandos` | Estado (`0` / `1`) |
 | **Servomotor SG90** (Actuador) | GPIO 4 (D4) | Salida PWM (50 Hz) | — | `k9locate_cookie/comandos` | Grados (0° a 90°) |
 | **ESP32-CAM OV2640** (Cámara) | Conector FPC dedicado | Bus paralelo / HTTP | Stream HTTP (`:8080/foto`) | — | JPEG (cuadros/s) |
 
@@ -97,9 +137,9 @@ El diagrama muestra cómo viajan tanto los datos de los sensores como el video y
 
 ## 🧠 Inteligencia Artificial y Base de Datos (Firebase)
 
-* **Reconocimiento Facial (OpenCV + YuNet + SFace):** El servidor en Python descarga los cuadros desde la ESP32-CAM (`:8080/foto`). Utiliza **YuNet** para ubicar rostros en la imagen y **SFace** para extraer su firma biométrica y compararla contra los perfiles registrados (**Monse** e **Ian**). Si se detecta a un **Desconocido** durante más de 10 segundos continuos, el servidor publica la orden `buzzer_on` en HiveMQ para alertar al dueño.
-* **Cloud Firestore (`k9-locate-care`):** La persistencia en la nube se organiza en dos colecciones principales:
-  * `estado_actual/actual`: Documento actualizado en tiempo real con la última lectura de sensores (`temp`, `hum`, `ax`, `ay`, `az`, `bpm`, `spo2`, `lat`, `lon`, `buzzer`) y los datos de `mascota: "Cookie"`.
+* **Reconocimiento Facial (OpenCV + YuNet + SFace):** El servidor en Python solicita los cuadros desde la ESP32-CAM (`:8080/foto`). Utiliza **YuNet** para ubicar rostros en la imagen y **SFace** para extraer su firma biométrica de 128 dimensiones y compararla contra los perfiles registrados (**Monse** e **Ian**). Si se detecta a un **Desconocido** durante más de 10 segundos continuos, el servidor publica la orden `buzzer_on` en HiveMQ (y por respaldo HTTP local) y lanza una alerta en la página web.
+* **Cloud Firestore (`k9-locate-care`):** La interfaz web (`index.html`) se conecta directamente mediante el SDK modular de Firebase para Web y sincroniza la información en dos colecciones principales:
+  * `estado_actual/actual`: Documento actualizado en tiempo real con la última lectura de sensores (`temp`, `hum`, `ax`, `ay`, `az`, `bpm`, `spo2`, `ir`, `red`, `lat`, `lon`, `satellites`, `buzzer`) y el campo `mascota: "Cookie"`.
   * `eventos/{eventoId}`: Historial cronológico con marca de tiempo (`fecha`), tipo de evento (`tipo`), descripción (`detalle`) y mascota asociada.
 
 ---
@@ -111,14 +151,46 @@ El diagrama muestra cómo viajan tanto los datos de los sensores como el video y
    cd servidor
    pip install -r requirements.txt
    ```
-2. **Credenciales de Firebase:** Colocar el archivo privado `serviceAccountKey.json` dentro de la carpeta `servidor/` *(este archivo se excluye del repositorio por seguridad)*.
+2. **Verificar las direcciones IP locales** Comprobar que IP_CAMARA e IP_PRINCIPAL en servidor/mqtt_bridge.py y ESP32_MAIN_IP en interfaz/index.html coincidan con las IPs asignadas por la red Wi-Fi.
 3. **Ejecutar el servidor de visión artificial y puente MQTT:**
    ```bash
    python mqtt_bridge.py
    ```
-4. **Encender el prototipo:** Alimentar la **ESP32 Principal** y la **ESP32-CAM** con la fuente de 5V/2A y abrir la interfaz web (`interfaz/index.html`) para visualizar la telemetría y el video en vivo.
+4. **Encender el prototipo y abrir la interfaz:** Alimentar la ESP32 Principal y la ESP32-CAM con la Power Bank de 5V/2A y abrir http://localhost:5000 (o interfaz/index.html) en el navegador para ver el video con IA, la telemetría, el mapa y el registro en Firebase.
 
 ---
 
 ## 📸 Evidencia del Prototipo Final
+
+<img width="600" height="800" alt="image" src="https://github.com/user-attachments/assets/f7e988f8-a8e1-448b-9113-e9ad091ae5f8" />
+
+<img width="600" height="800" alt="image" src="https://github.com/user-attachments/assets/dd5b7f1d-d188-44ee-b5d0-02a7d14019fe" />
+
+<img width="600" height="800" alt="image" src="https://github.com/user-attachments/assets/d1768017-dfaa-45fd-bcfe-6721eb89791e" />
+
+## 📸 Evidencia del Prototipo Final con Mascota
+
+<img width="400" height="400" alt="image" src="https://github.com/user-attachments/assets/588b9fcb-a1aa-4cd0-962e-62a38d645a29" />
+
+<img width="400" height="400" alt="image" src="https://github.com/user-attachments/assets/0705b6e6-7b6b-4aa3-bc89-c457061e2dfa" />
+
+## Distribución Interna de Componentes
+<img width="400" height="600" alt="image" src="https://github.com/user-attachments/assets/7b3cbef2-fcdf-45eb-ab6a-308c34af4507" />
+
+## Sistema en Operación (IA y Dashboard Web)
+Aqui probamos lo que viene siendo la IA donde reconoce el rostro de Monse
+<img width="600" height="400" alt="image" src="https://github.com/user-attachments/assets/8a6fffc2-62c2-49c7-9772-c7bcf2f31f07" />
+
+Y aqui donde no reconoce quien es, mostrando "Desconocido"
+<img width="600" height="400" alt="image" src="https://github.com/user-attachments/assets/68d3dfdd-8ebd-49a3-9559-8b4008af92ba" />
+
+Aqui podemos ver el apartado de la página web donde podemos ver : Las pulsaciones, la temperatura, si esta en movimiento y las coordenadas
+<img width="600" height="400" alt="image" src="https://github.com/user-attachments/assets/f42050e8-b6c4-472c-b070-2ee314a0e8f3" />
+
+Aquí podemos ver el apartado del GPS y podemos ver su ubucación exacta
+<img width="1600" height="773" alt="image" src="https://github.com/user-attachments/assets/7711a9a5-5d4d-49ad-bb58-85491270bbcc" />
+
+Aqui podemos ver el historial de las pulsaciones que registra por minuto
+<img width="1600" height="777" alt="image" src="https://github.com/user-attachments/assets/0dab5d82-ac18-4572-baef-09af953af13d" />
+
 ---
