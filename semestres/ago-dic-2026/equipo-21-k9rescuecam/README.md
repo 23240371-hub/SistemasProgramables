@@ -48,12 +48,12 @@ equipo-21-k9rescuecam/
 ├── firmware/
 │   ├── cam/
 │   │   ├── cam_app.py
-│   |   ├── config_ejemplo.py
 │   │   └── main.py
 │   ├── hal/
 │   │   ├── actuadores.py
 │   │   ├── max30100.py
 │   │   └── sensores.py
+|   ├── config_ejemplo.py
 │   └── main.py
 ├── hardware/
 │   ├── Diagrama de arquitectura.jpeg
