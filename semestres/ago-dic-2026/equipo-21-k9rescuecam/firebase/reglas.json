@@ -1,109 +1,26 @@
-
 {
   "rules": {
     ".read": false,
     ".write": false,
     "estado_actual": {
-      ".read": true,
-      ".write": false,
+      ".read": "auth != null",
+      ".write": "auth != null",
       "actual": {
         ".validate": "newData.hasChildren(['actualizado_en', 'ax', 'ay', 'az', 'bpm', 'buzzer', 'hum', 'ir', 'lat', 'lon', 'mascota', 'red', 'satellites', 'spo2', 'temp'])",
-        "actualizado_en": {
-          ".validate": "newData.isNumber() || newData.isString()"
-        },
-        "ax": {
-          ".validate": "newData.isNumber() && newData.val() >= -16 && newData.val() <= 16"
-        },
-        "ay": {
-          ".validate": "newData.isNumber() && newData.val() >= -16 && newData.val() <= 16"
-        },
-        "az": {
-          ".validate": "newData.isNumber() && newData.val() >= -16 && newData.val() <= 16"
-        },
-        "bpm": {
-          ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 250"
-        },
-        "buzzer": {
-          ".validate": "newData.isNumber() && (newData.val() == 0 || newData.val() == 1)"
-        },
-        "hum": {
-          ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 100"
-        },
-        "ir": {
-          ".validate": "newData.isNumber() && newData.val() >= 0"
-        },
-        "lat": {
-          ".validate": "newData.isNumber() && newData.val() >= -90 && newData.val() <= 90"
-        },
-        "lon": {
-          ".validate": "newData.isNumber() && newData.val() >= -180 && newData.val() <= 180"
-        },
-        "mascota": {
-          ".validate": "newData.isString() && newData.val().length > 0"
-        },
-        "red": {
-          ".validate": "newData.isNumber() && newData.val() >= 0"
-        },
-        "satellites": {
-          ".validate": "newData.isNumber() && newData.val() >= 0"
-        },
-        "spo2": {
-          ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 100"
-        },
-        "temp": {
-          ".validate": "newData.isNumber() && newData.val() >= -10 && newData.val() <= 60"
-        }
+        "lat": { ".validate": "newData.isNumber() && newData.val() >= -90 && newData.val() <= 90" },
+        "lon": { ".validate": "newData.isNumber() && newData.val() >= -180 && newData.val() <= 180" },
+        "temp": { ".validate": "newData.isNumber() && newData.val() >= -10 && newData.val() <= 60" },
+        "hum": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 100" },
+        "bpm": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 250" },
+        "spo2": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 100" },
+        "buzzer": { ".validate": "newData.isNumber() && (newData.val() == 0 || newData.val() == 1)" }
       }
     },
     "eventos": {
-      ".read": true,
+      ".read": "auth != null",
       "$eventoId": {
-        ".write": true,
-        ".validate": "newData.hasChildren(['detalle', 'fecha', 'mascota', 'tipo'])",
-        "detalle": {
-          ".validate": "newData.isString()"
-        },
-        "fecha": {
-          ".validate": "newData.isNumber() || newData.isString()"
-        },
-        "mascota": {
-          ".validate": "newData.isString()"
-        },
-        "tipo": {
-          ".validate": "newData.isString() && newData.val().length > 0"
-        }
-      }
-    },
-    "k9-locate-care": {
-      ".read": true,
-      ".write": false,
-      "$timestamp": {
-        "sensor1_temperatura": {
-          ".validate": "newData.isNumber()"
-        },
-        "sensor2_pulso_bpm": {
-          ".validate": "newData.isNumber()"
-        },
-        "sensor3_actividad_g": {
-          ".validate": "newData.isNumber()"
-        },
-        "sensor4_gps": {
-          ".validate": "newData.exists()"
-        },
-        "eventos_ia": {
-          "$eventoIaId": {
-            ".validate": "newData.hasChildren(['accion', 'confianza', 'deteccion'])",
-            "accion": {
-              ".validate": "newData.isString()"
-            },
-            "confianza": {
-              ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 1"
-            },
-            "deteccion": {
-              ".validate": "newData.isString()"
-            }
-          }
-        }
+        ".write": "auth != null",
+        ".validate": "newData.hasChildren(['detalle', 'fecha', 'mascota', 'tipo'])"
       }
     }
   }

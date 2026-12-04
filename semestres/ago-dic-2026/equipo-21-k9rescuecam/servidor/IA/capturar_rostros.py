@@ -16,7 +16,7 @@ import requests
 from requests.adapters import HTTPAdapter
 from analizador_ia import RUTA_YUNET, _asegurar_modelos_onnx
 
-IP_CAMARA = "192.168.137.109"  # Verifica que coincida con la IP de tu ESP32-CAM
+IP_CAMARA = "192.168.137.224"  # Verifica que coincida con la IP de tu ESP32-CAM
 IP_HOTSPOT_PC = "192.168.137.1"
 META_FOTOS = 25
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))

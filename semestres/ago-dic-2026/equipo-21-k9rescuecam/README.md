@@ -19,71 +19,70 @@
 
 ---
 
-## Arquitectura General - k9-Locate & Care
+## Arquitectura General - K9-Locate & Care
 <img width="1016" height="581" alt="WhatsApp Image 2026-11-30 at 9 31 18 PM" src="https://github.com/user-attachments/assets/47b41496-ba3b-42ac-a2dc-5d655126da1c" />
 
 El diagrama muestra cómo viajan tanto los datos de los sensores como el video y las órdenes dentro de **K9-Locate & Care**, conectando cinco bloques principales:
 
-* **ESP32 (Control Principal):** Es el cerebro que va en la perchera y se encarga de leer cada 2 segundos los cuatro sensores: temperatura y humedad (**DHT11** en GPIO 32), movimiento (**MPU6050** en SDA 14 / SCL 15), ritmo cardíaco y oxigenación (**MAX30100** en SDA 21 / SCL 22) y ubicación (**GPS NEO-6M** en TX 18 / RX 19). Además, controla los dos actuadores físicos: el dispensador de premios (**Servo SG90** en GPIO 4) y la alerta sonora (**Buzzer Activo** en GPIO 25).
-* **ESP32-CAM (Sistema de Visión):** Funciona de manera independiente para no saturar la placa principal. Captura fotografías continuamente a través de un servidor HTTP local (`:8080/foto`) y envía esos cuadros (*frames*) por Wi-Fi hacia la computadora.
-* **Servidor Python e Inteligencia Artificial:** Recibe las imágenes de la ESP32-CAM y las procesa en tiempo real con **Python y OpenCV** en tres pasos: primero detecta si hay un rostro (**YuNet**), luego saca su firma biométrica (**SFace**) y finalmente lo compara para saber si es **Monse**, **Ian** o un **Desconocido**. Si aparece una persona desconocida por más de **10 segundos**, el servidor dispara automáticamente una alerta (`buzzer_on`).
-* **HiveMQ MQTT Broker:** Funciona como el cartero en la nube que comunica a la perchera con el servidor y la web usando dos canales:
-  * `k9locate_cookie/cookie/telemetria`: por aquí suben cada 2 segundos los datos de signos vitales y GPS desde la ESP32.
-  * `k9locate_cookie/comandos`: por aquí bajan las órdenes hacia la ESP32 para activar el silbato (buzzer) o soltar un premio con el servo.
-* **Página Web y Base de Datos (Firebase):** El servidor manda el video ya procesado con los recuadros de la IA y el estado de las alertas hacia la página web, donde se visualizan junto con los signos vitales, el GPS y la fecha/hora. Desde la web también se pueden mandar comandos manuales (tomar foto, guardar registro, dar premio o apagar alerta) y toda la información se guarda en **Cloud Firestore** (`k9-locate-care`) dentro de las colecciones `estado_actual` y `eventos`.
-
+- **ESP32 (Control Principal):** Es el cerebro que va en la perchera y se encarga de leer cada 2 segundos los cuatro sensores: temperatura y humedad (**DHT11** en GPIO 32), movimiento (**MPU6050** en SDA 14 / SCL 15), ritmo cardíaco y oxigenación (**MAX30100** en SDA 21 / SCL 22) y ubicación (**GPS NEO-6M** en TX 18 / RX 19). Además, controla los dos actuadores físicos: el dispensador de premios (**Servo SG90** en GPIO 4) y la alerta sonora (**Buzzer Activo** en GPIO 25).
+- **ESP32-CAM (Sistema de Visión):** Funciona de manera independiente para no saturar la placa principal. Captura fotografías continuamente a través de un servidor HTTP local (`:8080/foto`) y envía esos cuadros (*frames*) por Wi-Fi hacia la computadora.
+- **Servidor Python e Inteligencia Artificial:** Recibe las imágenes de la ESP32-CAM y las procesa en tiempo real con **Python y OpenCV** en tres pasos: primero detecta si hay un rostro (**YuNet**), luego saca su firma biométrica (**SFace**) y finalmente lo compara para saber si es un familiar registrado o un **Desconocido**. Si aparece una persona desconocida por más de **10 segundos**, el servidor dispara automáticamente una alerta (`buzzer_on`).
+- **Bróker MQTT (con autenticación):** Comunica a la perchera con el servidor mediante usuario y contraseña (en lugar de acceso anónimo público) usando dos canales:
+  - `k9locate_cookie/telemetria`: por aquí suben cada 2 segundos los datos de signos vitales y GPS desde la ESP32.
+  - `k9locate_cookie/comandos`: por aquí bajan las órdenes hacia la ESP32 para activar o apagar el silbato (buzzer) o soltar un premio con el servo.
+- **Página Web y Base de Datos (Firebase):** El servidor manda el video ya procesado con los recuadros de la IA y el estado de las alertas hacia la página web (`interfaz/index.html`), donde se visualizan junto con los signos vitales, el GPS y las gráficas. Desde la web se pueden accionar los comandos manuales (activar/apagar silbato, dispensar premio y apagar alerta) y toda la información se guarda en **Cloud Firestore** (`k9-locate-care`) dentro de `estado_actual` y `eventos`, exigiendo inicio de sesión con **Firebase Authentication** para proteger las coordenadas GPS.
 
 ---
+
 ## Estructura del Repositorio
 
 ```text
 equipo-21-k9rescuecam/
 ├── docs/
-│   └── Reporte_Final.pdf                       
+│   └── Reporte_Final.pdf
 ├── firebase/
-│   ├── esquema.md                             
-│   ├── reglas.json                             
-│   ├── Vista_Firebase_estado_actual.png        
-│   └── Vista_Firebase_eventos.png             
+│   ├── esquema.md
+│   ├── reglas.json
+│   ├── Vista_Firebase_estado_actual.png
+│   └── Vista_Firebase_eventos.png
 ├── firmware/
 │   ├── cam/
-│   |   ├── cam_app.py
-│   |   └── main.py                                
+│   │   ├── cam_app.py
+│   │   ├── config_ejemplo.py
+│   │   └── main.py
 │   ├── hal/
-│   |   ├── actuadores.py
-│   |   ├── max30100.py
-│   |   └── sensores.py                                 
+│   │   ├── actuadores.py
+│   │   ├── max30100.py
+│   │   └── sensores.py
+│   ├── config_ejemplo.py
 │   └── main.py
-├── media/
-│   ├── prototipo-frontal.jpg                   
-│   ├── prototipo-interno.jpg                  
-│   └── prototipo-superior.jpg                              
 ├── hardware/
-│   ├── Diagrama de arquitectura.jpeg          
-│   └── Diagrama_Conexiones.jpg                 
+│   ├── Diagrama de arquitectura.jpeg
+│   └── Diagrama_Conexiones.jpg
+├── interfaz/
+│   └── index.html
+├── media/
+│   ├── prototipo-frontal.jpg
+│   ├── prototipo-interno.jpg
+│   └── prototipo-superior.jpg
 ├── servidor/
 │   ├── IA/
 │   │   ├── dataset/
-│   │   │   ├── Ian/                            
-│   │   │   └── Monserrat/                     
-│   │   ├── analizador_ia.py                   
-│   │   ├── capturar_rostros.py                 
-│   │   ├── controlador_arnes.py                
-│   │   ├── entrenar_modelo.py                  
-│   │   ├── face_detection_yunet_2023mar.onnx   
-│   │   ├── face_recognition_sface_2021dec.onnx 
-│   │   ├── index.html                          
-│   │   ├── modelo_rostros.xml                  
-│   │   └── servidor_ia.py                      
-│   ├── mqtt_bridge.py                         
-│   └── requirements.txt                        
-└── README.md                                   
+│   │   │   └── instrucciones.txt
+│   │   ├── analizador_ia.py
+│   │   ├── capturar_rostros.py
+│   │   ├── controlador_arnes.py
+│   │   ├── entrenar_modelo.py
+│   │   └── servidor_ia.py
+│   ├── mqtt_bridge.py
+│   └── requirements.txt
+├── .gitignore
+└── README.md
 ```
+
 ## 🔌 Diagrama de Conexiones y Tabla HAL
 
 <img width="2752" height="1536" alt="Gemini_Generated_Image_2vduc2vduc2vduc2 (1)" src="https://github.com/user-attachments/assets/4cc32e23-97b1-445c-bea8-1a4834f33db8" />
-
-
 
 ### Tabla HAL (Hardware Abstraction Layer)
 
@@ -144,28 +143,32 @@ equipo-21-k9rescuecam/
 
 ---
 
-## 🧠 Inteligencia Artificial y Base de Datos (Firebase)
+## 🧠 Inteligencia Artificial, Base de Datos y Seguridad
 
-* **Reconocimiento Facial (OpenCV + YuNet + SFace):** El servidor en Python solicita los cuadros desde la ESP32-CAM (`:8080/foto`). Utiliza **YuNet** para ubicar rostros en la imagen y **SFace** para extraer su firma biométrica de 128 dimensiones y compararla contra los perfiles registrados (**Monse** e **Ian**). Si se detecta a un **Desconocido** durante más de 10 segundos continuos, el servidor publica la orden `buzzer_on` en HiveMQ (y por respaldo HTTP local) y lanza una alerta en la página web.
-* **Cloud Firestore (`k9-locate-care`):** La interfaz web (`index.html`) se conecta directamente mediante el SDK modular de Firebase para Web y sincroniza la información en dos colecciones principales:
-  * `estado_actual/actual`: Documento actualizado en tiempo real con la última lectura de sensores (`temp`, `hum`, `ax`, `ay`, `az`, `bpm`, `spo2`, `ir`, `red`, `lat`, `lon`, `satellites`, `buzzer`) y el campo `mascota: "Cookie"`.
-  * `eventos/{eventoId}`: Historial cronológico con marca de tiempo (`fecha`), tipo de evento (`tipo`), descripción (`detalle`) y mascota asociada.
+- **Reconocimiento Facial (OpenCV + YuNet + SFace):** El servidor en Python solicita los cuadros desde la ESP32-CAM (`:8080/foto`). Utiliza **YuNet** para ubicar rostros en la imagen y **SFace** para extraer su firma biométrica de 128 dimensiones y compararla contra los perfiles generados localmente. Si se detecta a un **Desconocido** durante más de 10 segundos continuos, el servidor publica la orden `buzzer_on` por MQTT (y por respaldo HTTP local) y lanza una alerta en la página web.
+- **Generación local del dataset (privacidad biométrica):** Por seguridad, las fotos de rostros y los modelos `.onnx` están excluidos del repositorio con `.gitignore`. Para generarlos localmente, enciende la ESP32-CAM, ejecuta `python servidor/IA/capturar_rostros.py`, escribe el nombre de la persona y captura de 25 a 30 fotos (ver `servidor/IA/dataset/instrucciones.txt`). Los modelos **YuNet** y **SFace** se descargan automáticamente al iniciar el servidor.
+- **Cloud Firestore (`k9-locate-care`) y Autenticación:** La interfaz web (`interfaz/index.html`) usa el SDK modular de Firebase con **Firebase Authentication**. Las reglas de seguridad (`firebase/reglas.json` y Cloud Firestore) exigen inicio de sesión (`auth != null`) para leer o escribir las coordenadas GPS en `estado_actual/actual` y el historial en `eventos/{eventoId}`.
+- **Credenciales de red y MQTT:** Las contraseñas reales de Wi-Fi y del bróker MQTT se guardan en archivos locales `config.py` excluidos en `.gitignore`; el repositorio solo incluye las plantillas `config_ejemplo.py` con valores genéricos (`TU_RED` / `TU_CONTRASEÑA`). Además, la conexión MQTT soporta usuario y contraseña para proteger la telemetría frente a brókeres públicos anónimos.
 
 ---
 
 ## 🚀 Instalación y Ejecución
 
-1. **Clonar el repositorio e instalar dependencias del servidor Python:**
+1. **Configurar credenciales locales en las ESP32:**
+   Copia `firmware/config_ejemplo.py` como `firmware/config.py` (y haz lo mismo dentro de `firmware/cam/`) colocando tu red Wi-Fi y credenciales MQTT antes de cargar el código a las placas.
+2. **Instalar dependencias del servidor Python:**
    ```bash
    cd servidor
    pip install -r requirements.txt
    ```
-2. **Verificar las direcciones IP locales** Comprobar que IP_CAMARA e IP_PRINCIPAL en servidor/mqtt_bridge.py y ESP32_MAIN_IP en interfaz/index.html coincidan con las IPs asignadas por la red Wi-Fi.
-3. **Ejecutar el servidor de visión artificial y puente MQTT:**
+3. **Generar el dataset de rostros (primera vez):**
+   Ejecuta `python IA/capturar_rostros.py` siguiendo `servidor/IA/dataset/instrucciones.txt`.
+4. **Verificar las direcciones IP locales:** Comprobar que `IP_CAMARA` e `IP_PRINCIPAL` en `servidor/mqtt_bridge.py` y `ESP32_MAIN_IP` en `interfaz/index.html` coincidan con las IPs asignadas por la red Wi-Fi.
+5. **Ejecutar el servidor de visión artificial y puente MQTT:**
    ```bash
    python mqtt_bridge.py
    ```
-4. **Encender el prototipo y abrir la interfaz:** Alimentar la ESP32 Principal y la ESP32-CAM con la Power Bank de 5V/2A y abrir http://localhost:5000 (o interfaz/index.html) en el navegador para ver el video con IA, la telemetría, el mapa y el registro en Firebase.
+6. **Encender el prototipo y abrir la interfaz:** Alimentar la ESP32 Principal y la ESP32-CAM con la Power Bank de 5V/2A, abrir `http://localhost:5000` (o `interfaz/index.html`) e iniciar sesión con tu usuario de **Firebase Authentication** para ver el video con IA, la telemetría, el mapa GPS y el registro en Firebase.
 
 ---
 
@@ -193,13 +196,13 @@ Aqui probamos lo que viene siendo la IA donde reconoce el rostro de Monse
 Y aqui donde no reconoce quien es, mostrando "Desconocido"
 <img width="600" height="400" alt="image" src="https://github.com/user-attachments/assets/68d3dfdd-8ebd-49a3-9559-8b4008af92ba" />
 
-Aqui podemos ver el apartado de la página web donde podemos ver : Las pulsaciones, la temperatura, si esta en movimiento y las coordenadas
+Aqui podemos ver el apartado de la página web donde podemos ver: las pulsaciones, la temperatura, si está en movimiento y las coordenadas
 <img width="600" height="400" alt="image" src="https://github.com/user-attachments/assets/f42050e8-b6c4-472c-b070-2ee314a0e8f3" />
 
-Aquí podemos ver el apartado del GPS y podemos ver su ubucación exacta
+Aquí podemos ver el apartado del GPS y podemos ver su ubicación exacta
 <img width="1600" height="773" alt="image" src="https://github.com/user-attachments/assets/7711a9a5-5d4d-49ad-bb58-85491270bbcc" />
 
-Aqui podemos ver el historial de las pulsaciones que registra por minuto
+Aquí podemos ver el historial de las pulsaciones que registra por minuto
 <img width="1600" height="777" alt="image" src="https://github.com/user-attachments/assets/0dab5d82-ac18-4572-baef-09af953af13d" />
 
 ---

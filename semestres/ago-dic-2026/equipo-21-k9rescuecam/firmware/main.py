@@ -1,9 +1,9 @@
 # ============================================
 # Proyecto: K9-Locate & Care (K9 Rescue Cam)
 # Archivo: main.py
-# Objetivo: Leer sensores, controlar actuadores y gestionar comunicación MQTT (HiveMQ) y HTTP en la ESP32 principal
+# Objetivo: Leer sensores, controlar actuadores y gestionar comunicación MQTT y HTTP en la ESP32 principal
 # Equipo: Monserrat Lagos Guerrero (23240348), Ian Alberto Vargas Martínez (23240371)
-# Materia: Sistemas Programables — ISC TecNM León 
+# Materia: Sistemas Programables — ISC TecNM León
 # Semestre: ago-dic-2026
 # ============================================
 
@@ -14,11 +14,23 @@ from umqtt.simple import MQTTClient
 from hal.sensores import GestorSensores
 from hal.actuadores import GestorActuadores
 
-SSID = "MSI123"
-PASSWORD = "polloymole"
+try:
+    from config import (
+        SSID,
+        PASSWORD,
+        MQTT_BROKER,
+        MQTT_PORT,
+        MQTT_USER,
+        MQTT_PASSWORD,
+    )
+except ImportError:
+    SSID = "TU_RED"
+    PASSWORD = "TU_CONTRASEÑA"
+    MQTT_BROKER = "TU_BROKER_MQTT"
+    MQTT_PORT = 1883
+    MQTT_USER = ""
+    MQTT_PASSWORD = ""
 
-MQTT_BROKER = "broker.hivemq.com"
-MQTT_PORT = 1883
 MQTT_CLIENT_ID = "k9locate_esp32_cookie_01"
 TOPIC_TELEMETRIA = b"k9locate_cookie/telemetria"
 TOPIC_COMANDOS = b"k9locate_cookie/comandos"
@@ -70,7 +82,12 @@ def conectar_mqtt():
     ultimo_intento_mqtt_ms = time.ticks_ms()
     try:
         client = MQTTClient(
-            MQTT_CLIENT_ID, MQTT_BROKER, port=MQTT_PORT, keepalive=30
+            MQTT_CLIENT_ID,
+            MQTT_BROKER,
+            port=MQTT_PORT,
+            user=MQTT_USER or None,
+            password=MQTT_PASSWORD or None,
+            keepalive=30,
         )
         client.set_callback(on_mqtt_mensaje)
         client.connect()

@@ -13,8 +13,8 @@ import time
 import camera
 from machine import Pin
 
-SSID = "MSI123"
-PASSWORD = "polloymole"
+SSID = "TU_RED"
+PASSWORD = "TU_CONTRASEÑA_RED"
 
 flash = Pin(4, Pin.OUT)
 flash.value(0)

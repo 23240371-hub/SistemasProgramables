@@ -738,6 +738,31 @@
                 console.log("Firestore estado_actual/actual sincronizado:", docSnap.data());
             }
         });
+        import {
+    getAuth,
+    signInWithEmailAndPassword,
+    onAuthStateChanged
+} from "https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js";
+
+const auth = getAuth(app);
+
+// Escucha si el dueño ya inició sesión antes de leer o escribir el GPS en Firestore
+onAuthStateChanged(auth, (user) => {
+    if (user) {
+        onSnapshot(estadoActualRef, (docSnap) => {
+            if (docSnap.exists()) {
+                console.log("Firestore sincronizado (usuario autenticado):", docSnap.data());
+            }
+        });
+    } else {
+        const email = prompt("Correo del dueño para acceder a K9-Locate:");
+        const pass = prompt("Contraseña:");
+        if (email && pass) {
+            signInWithEmailAndPassword(auth, email, pass)
+                .catch((err) => alert("Acceso denegado: " + err.message));
+        }
+    }
+});
     </script>
 </body>
 </html>

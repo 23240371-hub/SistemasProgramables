@@ -23,8 +23,8 @@ from ia.analizador_ia import AnalizadorIA
 from controlador_arnes import ControladorArnes
 
 # ================= CONFIGURACIÓN DE RED Y MQTT =================
-IP_CAMARA = "192.168.137.218"
-IP_PRINCIPAL = "192.168.137.29"
+IP_CAMARA = "192.168.137.224"
+IP_PRINCIPAL = "192.168.137.178"
 IP_HOTSPOT_PC = "192.168.137.1"
 CARPETA_SERVIDOR = os.path.dirname(os.path.abspath(__file__))
 
