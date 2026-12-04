@@ -2,7 +2,7 @@
 
 > **Semestre:** ago-dic-2026  
 > **Materia:** Sistemas Programables — ISC TecNM León  
-> **Video Demostrativo:** 
+> **Video Demostrativo:** https://www.youtube.com/watch?v=2u9wLLApnMk
 
 ### Integrantes
 
@@ -48,13 +48,12 @@ equipo-21-k9rescuecam/
 ├── firmware/
 │   ├── cam/
 │   │   ├── cam_app.py
-│   │   ├── config_ejemplo.py
+│   |   ├── config_ejemplo.py
 │   │   └── main.py
 │   ├── hal/
 │   │   ├── actuadores.py
 │   │   ├── max30100.py
 │   │   └── sensores.py
-│   ├── config_ejemplo.py
 │   └── main.py
 ├── hardware/
 │   ├── Diagrama de arquitectura.jpeg
