@@ -28,8 +28,8 @@ except ImportError:
     PASSWORD = "TU_CONTRASEÑA"
     MQTT_BROKER = "TU_BROKER_MQTT"
     MQTT_PORT = 1883
-    MQTT_USER = ""
-    MQTT_PASSWORD = ""
+    MQTT_USER = "TU_USUARIO"
+    MQTT_PASSWORD = "TU_CONTRASEÑA"
 
 MQTT_CLIENT_ID = "k9locate_esp32_cookie_01"
 TOPIC_TELEMETRIA = b"k9locate_cookie/telemetria"

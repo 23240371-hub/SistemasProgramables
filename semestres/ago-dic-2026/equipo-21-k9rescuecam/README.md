@@ -2,7 +2,7 @@
 
 > **Semestre:** ago-dic-2026  
 > **Materia:** Sistemas Programables — ISC TecNM León  
-> **Video Demostrativo:** 
+> **Video Demostrativo:** https://www.youtube.com/watch?v=2u9wLLApnMk
 
 ### Integrantes
 
@@ -41,10 +41,11 @@ equipo-21-k9rescuecam/
 ├── docs/
 │   └── Reporte_Final.pdf
 ├── firebase/
-│   ├── esquema.md
-│   ├── reglas.json
-│   ├── Vista_Firebase_estado_actual.png
-│   └── Vista_Firebase_eventos.png
+│   ├── esquema.md                              
+│   ├── firestore.rules                         
+│   ├── Vista_Firebase_estado_actual.png     
+│   ├── Vista_Firebase_eventos.png              
+│   └── Vista_Firestore_Reglas.png
 ├── firmware/
 │   ├── cam/
 │   │   ├── cam_app.py
@@ -62,18 +63,22 @@ equipo-21-k9rescuecam/
 ├── interfaz/
 │   └── index.html
 ├── media/
-│   ├── prototipo-frontal.jpg
-│   ├── prototipo-interno.jpg
-│   └── prototipo-superior.jpg
+│   ├── evidencia-mqtt-conectado.png
+│   ├── evidencia-servidor-arranque.png
+│   ├── interfaz-login.png
+│   ├── prototipo-frontal.jpeg
+│   ├── prototipo-interior.jpeg
+│   └── prototipo-superior.jpeg
 ├── servidor/
 │   ├── IA/
 │   │   ├── dataset/
 │   │   │   └── instrucciones.txt
+│   │   ├── __init__.py
 │   │   ├── analizador_ia.py
 │   │   ├── capturar_rostros.py
-│   │   ├── controlador_arnes.py
-│   │   ├── entrenar_modelo.py
-│   │   └── servidor_ia.py
+│   │   └── controlador_arnes.py
+│   ├── config_ejemplo.py
+│   ├── mosquitto.conf
 │   ├── mqtt_bridge.py
 │   └── requirements.txt
 ├── .gitignore
@@ -141,13 +146,21 @@ equipo-21-k9rescuecam/
 | 10 | Cables Jumper Dupont | 1 | Conexiones físicas del arnés | Hembra-Hembra y Macho-Hembra | $45 |
 | **—** | **Total** | **—** | **Presupuesto del prototipo final** | **—** | **$875** |
 
+### Justificación de Hardware (4 sensores y 2 actuadores)
+
+El sistema integra **4 sensores activos** (DHT11, MPU6050, MAX30100 y GPS NEO-6M), además de la cámara **ESP32-CAM (OV2640)**, y **2 actuadores físicos** (buzzer activo y servomotor SG90).
+
+En el diseño inicial se contempló un tercer actuador (motor de vibración háptica); sin embargo, se decidió retirarlo priorizando el bienestar animal y la estabilidad del prototipo, sin vibraciones mecánicas dentro de la carcasa se evitan falsas lecturas en el acelerómetro (**MPU6050**) y pérdida de contacto en el sensor de pulso (**MAX30100**).
+
 ---
 
 ## 🧠 Inteligencia Artificial, Base de Datos y Seguridad
 
 - **Reconocimiento Facial (OpenCV + YuNet + SFace):** El servidor en Python solicita los cuadros desde la ESP32-CAM (`:8080/foto`). Utiliza **YuNet** para ubicar rostros en la imagen y **SFace** para extraer su firma biométrica de 128 dimensiones y compararla contra los perfiles generados localmente. Si se detecta a un **Desconocido** durante más de 10 segundos continuos, el servidor publica la orden `buzzer_on` por MQTT (y por respaldo HTTP local) y lanza una alerta en la página web.
 - **Generación local del dataset (privacidad biométrica):** Por seguridad, las fotos de rostros y los modelos `.onnx` están excluidos del repositorio con `.gitignore`. Para generarlos localmente, enciende la ESP32-CAM, ejecuta `python servidor/IA/capturar_rostros.py`, escribe el nombre de la persona y captura de 25 a 30 fotos (ver `servidor/IA/dataset/instrucciones.txt`). Los modelos **YuNet** y **SFace** se descargan automáticamente al iniciar el servidor.
-- **Cloud Firestore (`k9-locate-care`) y Autenticación:** La interfaz web (`interfaz/index.html`) usa el SDK modular de Firebase con **Firebase Authentication**. Las reglas de seguridad (`firebase/reglas.json` y Cloud Firestore) exigen inicio de sesión (`auth != null`) para leer o escribir las coordenadas GPS en `estado_actual/actual` y el historial en `eventos/{eventoId}`.
+- **Acceso a Firebase (GPS):** Las reglas reales de Cloud Firestore en [`firebase/firestore.rules`](firebase/firestore.rules) exigen autenticación (`request.auth != null`) para leer `estado_actual` (donde se almacena la ubicación GPS) y registrar eventos.
+
+  ![Reglas publicadas en Cloud Firestore](firebase/Vista_Firestore_Reglas.png)
 - **Credenciales de red y MQTT:** Las contraseñas reales de Wi-Fi y del bróker MQTT se guardan en archivos locales `config.py` excluidos en `.gitignore`; el repositorio solo incluye las plantillas `config_ejemplo.py` con valores genéricos (`TU_RED` / `TU_CONTRASEÑA`). Además, la conexión MQTT soporta usuario y contraseña para proteger la telemetría frente a brókeres públicos anónimos.
 
 ---
@@ -155,30 +168,43 @@ equipo-21-k9rescuecam/
 ## 🚀 Instalación y Ejecución
 
 1. **Configurar credenciales locales en las ESP32:**
-   Copia `firmware/config_ejemplo.py` como `firmware/config.py` (y haz lo mismo dentro de `firmware/cam/`) colocando tu red Wi-Fi y credenciales MQTT antes de cargar el código a las placas.
-2. **Instalar dependencias del servidor Python:**
+   Copia `firmware/config_ejemplo.py` como `firmware/config.py` (y haz lo mismo dentro de `firmware/cam/`) colocando tu red Wi-Fi y credenciales del bróker MQTT local antes de cargar el código a las placas.
+
+2. **Configurar el bróker Mosquitto con autenticación:**
+   Crea el archivo de contraseñas local con `mosquitto_passwd.exe -c "C:\Program Files\mosquitto\passwd.txt" TU_USUARIO` y levanta el bróker desde `servidor/` usando `mosquitto.exe -c mosquitto.conf -v` (`allow_anonymous false`).
+
+3. **Configurar Firebase Authentication y reglas de Firestore:**
+   En la Consola de Firebase, publica las reglas de `firebase/firestore.rules` en **Firestore Database → Reglas**. Después, entra a **Authentication → Sign-in method**, activa **Correo electrónico y contraseña**, y en la pestaña **Users** crea el usuario del dueño (correo y contraseña propios; no se guardan en el código).
+
+4. **Configurar credenciales e IPs del servidor Python:**
+   Copia `servidor/config_ejemplo.py` como `servidor/config.py` y coloca `MQTT_BROKER`, `MQTT_PORT`, `MQTT_USER`, `MQTT_PASSWORD`, `IP_CAMARA` e `IP_PRINCIPAL` (verifica también `ESP32_MAIN_IP` en `interfaz/index.html`).
+
+5. **Instalar dependencias del servidor Python:**
    ```bash
    cd servidor
    pip install -r requirements.txt
-   ```
-3. **Generar el dataset de rostros (primera vez):**
-   Ejecuta `python IA/capturar_rostros.py` siguiendo `servidor/IA/dataset/instrucciones.txt`.
-4. **Verificar las direcciones IP locales:** Comprobar que `IP_CAMARA` e `IP_PRINCIPAL` en `servidor/mqtt_bridge.py` y `ESP32_MAIN_IP` en `interfaz/index.html` coincidan con las IPs asignadas por la red Wi-Fi.
-5. **Ejecutar el servidor de visión artificial y puente MQTT:**
-   ```bash
-   python mqtt_bridge.py
-   ```
-6. **Encender el prototipo y abrir la interfaz:** Alimentar la ESP32 Principal y la ESP32-CAM con la Power Bank de 5V/2A, abrir `http://localhost:5000` (o `interfaz/index.html`) e iniciar sesión con tu usuario de **Firebase Authentication** para ver el video con IA, la telemetría, el mapa GPS y el registro en Firebase.
 
+6. **Generar el dataset de rostros (para primera vez):**
+   Ejecuta python IA/capturar_rostros.py siguiendo servidor/IA/dataset/instrucciones.txt .
+
+7. **Ejecutar el servidor de visión artificial y puente MQTT:**
+   python mqtt_bridge.py
+
+8. **Encender el prototipo y abrir la interfaz:**
+Alimenta la ESP32 Principal y la ESP32-CAM con la Power Bank de 5V/2A, abre http://localhost:5000 e inicia sesión con tu usuario de Firebase Authentication para ver el video con IA, la telemetría, el mapa GPS y el registro en Firestore.
 ---
 
 ## 📸 Evidencia del Prototipo Final
 
-<img width="600" height="800" alt="image" src="https://github.com/user-attachments/assets/f7e988f8-a8e1-448b-9113-e9ad091ae5f8" />
+### Vista Frontal
+![Prototipo Frontal](media/prototipo-frontal.jpeg)
 
-<img width="600" height="800" alt="image" src="https://github.com/user-attachments/assets/dd5b7f1d-d188-44ee-b5d0-02a7d14019fe" />
+### Vista Superior
+![Prototipo Superior](media/prototipo-superior.jpeg)
 
-<img width="600" height="800" alt="image" src="https://github.com/user-attachments/assets/d1768017-dfaa-45fd-bcfe-6721eb89791e" />
+### Distribución Interna de Componentes
+![Prototipo Interior](media/prototipo-interior.jpeg)
+
 
 ## 📸 Evidencia del Prototipo Final con Mascota
 
@@ -186,11 +212,11 @@ equipo-21-k9rescuecam/
 
 <img width="400" height="400" alt="image" src="https://github.com/user-attachments/assets/0705b6e6-7b6b-4aa3-bc89-c457061e2dfa" />
 
-## Distribución Interna de Componentes
-<img width="400" height="600" alt="image" src="https://github.com/user-attachments/assets/7b3cbef2-fcdf-45eb-ab6a-308c34af4507" />
-
 ## Sistema en Operación (IA y Dashboard Web)
-Aqui probamos lo que viene siendo la IA donde reconoce el rostro de Monse
+Aqui al entrar a la pagina web, nos pide el inicio de sesión con Firebase Authentication
+![Interfaz de inicio de sesión](media/interfaz-login.png)
+
+Aqui probamos lo que viene siendo la IA donde reconoce el rostro de la dueña de la mascota
 <img width="600" height="400" alt="image" src="https://github.com/user-attachments/assets/8a6fffc2-62c2-49c7-9772-c7bcf2f31f07" />
 
 Y aqui donde no reconoce quien es, mostrando "Desconocido"
@@ -205,4 +231,7 @@ Aquí podemos ver el apartado del GPS y podemos ver su ubicación exacta
 Aquí podemos ver el historial de las pulsaciones que registra por minuto
 <img width="1600" height="777" alt="image" src="https://github.com/user-attachments/assets/0dab5d82-ac18-4572-baef-09af953af13d" />
 
+### Validación de Arranque y Conexión MQTT Local
+![Arranque del servidor desde entorno virtual](media/evidencia-servidor-arranque.png)
+![Estado conectado en Mosquitto local](media/evidencia-mqtt-conectado.png)
 ---

@@ -1,15 +1,16 @@
 # ============================================
 # Proyecto: K9-Locate & Care (K9 Rescue Cam)
 # Archivo:   mqtt_bridge.py
-# Objetivo: Suscribirse a los tópicos MQTT del proyecto, imprimir lecturas y sincronizar con Firestore
+# Objetivo: Servidor Flask, visión artificial (YuNet + SFace) y cliente MQTT autenticado
 # Equipo: Monserrat Lagos Guerrero (23240348), Ian Alberto Vargas Martínez (23240371)
-# Materia: Sistemas Programables — ISC TecNM León 
+# Materia: Sistemas Programables — ISC TecNM León
 # Semestre: ago-dic-2026
 # ============================================
 
 import json
 import os
 import socket
+import sys
 import threading
 import time
 import cv2
@@ -19,21 +20,36 @@ import paho.mqtt.client as mqtt
 from requests.adapters import HTTPAdapter
 from flask import Flask, Response, jsonify, send_from_directory
 from flask_cors import CORS
-from ia.analizador_ia import AnalizadorIA
-from controlador_arnes import ControladorArnes
 
-# ================= CONFIGURACIÓN DE RED Y MQTT =================
-IP_CAMARA = "192.168.137.224"
-IP_PRINCIPAL = "192.168.137.178"
-IP_HOTSPOT_PC = "192.168.137.1"
 CARPETA_SERVIDOR = os.path.dirname(os.path.abspath(__file__))
+CARPETA_INTERFAZ = os.path.join(os.path.dirname(CARPETA_SERVIDOR), "interfaz")
+if CARPETA_SERVIDOR not in sys.path:
+    sys.path.insert(0, CARPETA_SERVIDOR)
 
+from IA.analizador_ia import AnalizadorIA
+from IA.controlador_arnes import ControladorArnes
+
+# ================= CONFIGURACIÓN LOCAL (config.py) =================
+try:
+    from config import (
+        MQTT_BROKER,
+        MQTT_PORT,
+        MQTT_USER,
+        MQTT_PASSWORD,
+        IP_CAMARA,
+        IP_PRINCIPAL,
+    )
+except ImportError:
+    raise SystemExit(
+        "Falta servidor/config.py. Copia servidor/config_ejemplo.py como "
+        "servidor/config.py y coloca tus credenciales de Mosquitto."
+    )
+
+IP_HOTSPOT_PC = "192.168.137.1"
 UMBRAL_ENTRADA = 0.42
 UMBRAL_ACTIVO = 0.37
 TIEMPO_CONFIRMACION_DESCONOCIDO = 10.0
 
-MQTT_BROKER = "broker.hivemq.com"
-MQTT_PORT = 1883
 TOPIC_TELEMETRIA = "k9locate_cookie/telemetria"
 TOPIC_COMANDOS = "k9locate_cookie/comandos"
 
@@ -99,9 +115,13 @@ estado_mqtt = {
 
 
 def _on_connect(client, userdata, flags, reason_code, properties=None):
-    estado_mqtt["conectado"] = True
-    client.subscribe(TOPIC_TELEMETRIA)
-    print(f"[✓ MQTT] Conectado a {MQTT_BROKER} | Suscrito a '{TOPIC_TELEMETRIA}'")
+    if reason_code == 0:
+        estado_mqtt["conectado"] = True
+        client.subscribe(TOPIC_TELEMETRIA)
+        print(f"[✓ MQTT] Conectado a {MQTT_BROKER} | Suscrito a '{TOPIC_TELEMETRIA}'")
+    else:
+        estado_mqtt["conectado"] = False
+        print(f"[X MQTT] Error de conexión/autenticación (código: {reason_code})")
 
 
 def _on_disconnect(client, userdata, flags, reason_code, properties=None):
@@ -127,6 +147,7 @@ except AttributeError:
 cliente_mqtt.on_connect = _on_connect
 cliente_mqtt.on_disconnect = _on_disconnect
 cliente_mqtt.on_message = _on_message
+cliente_mqtt.username_pw_set(MQTT_USER, MQTT_PASSWORD)
 
 
 def iniciar_mqtt():
@@ -257,7 +278,7 @@ def generar_frames():
 
 @app.route("/")
 def inicio():
-    return send_from_directory(CARPETA_SERVIDOR, "index.html")
+    return send_from_directory(CARPETA_INTERFAZ, "index.html")
 
 
 @app.route("/video_ia")

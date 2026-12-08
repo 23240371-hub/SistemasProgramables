@@ -97,37 +97,25 @@ Esta colección la creamos al principio del proyecto para probar el guardado de 
 
 ---
 
-## 3. Reglas en Cloud Firestore
+## 3. Reglas de Seguridad en Cloud Firestore (`firestore.rules`)
 
-Como el repositorio pide el archivo `reglas.json`, ahí pusimos la versión en formato JSON, pero en la consola de Firestore las reglas equivalentes que usamos son estas:
+Las reglas publicadas en Cloud Firestore se encuentran en [`firestore.rules`](firestore.rules) y restringen tanto la lectura como la escritura únicamente a usuarios autenticados con Firebase Authentication (`request.auth != null`), protegiendo las coordenadas GPS de `estado_actual` y el historial de `eventos`:
 
 ```javascript
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
     match /estado_actual/{docId} {
-      allow read: if true;
-      allow write: if false; // Solo escribe el servidor Python con firebase-admin
+      allow read, write: if request.auth != null;
     }
 
     match /eventos/{eventoId} {
-      allow read: if true;
-      allow create: if request.resource.data.keys().hasAll(['detalle', 'fecha', 'mascota', 'tipo'])
-                    && request.resource.data.tipo is string
-                    && request.resource.data.detalle is string
-                    && request.resource.data.mascota is string;
+      allow read, create: if request.auth != null;
       allow update, delete: if false;
     }
 
-    match /k9-locate-care/{timestamp} {
-      allow read: if true;
-      allow write: if false;
-
-      match /eventos_ia/{eventoIaId} {
-        allow read: if true;
-        allow write: if false;
-      }
+    match /{document=**} {
+      allow read, write: if false;
     }
   }
 }
-```
